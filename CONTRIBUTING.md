@@ -1,5 +1,21 @@
 # Contributing
 
+Thanks for helping! Bug reports, new motion effects, studio improvements and docs fixes are all welcome.
+
+## How changes get in
+
+`main` is protected: every change, including the maintainer's, goes through a pull request.
+
+1. **Find or open an issue (recommended).** Look for [`good first issue`](https://github.com/Rudrasamadhiya/expo-launch-video/labels/good%20first%20issue) and [`help wanted`](https://github.com/Rudrasamadhiya/expo-launch-video/labels/help%20wanted). Comment that you're taking it so nobody duplicates work. Small fixes (typos, docs) can skip the issue.
+2. **Fork and branch.** Name the branch after the change, e.g. `fix/tap-offset` or `feat/new-tool`.
+3. **Open a pull request** against `main`. The template asks for a linked issue (`Closes #123`); it's optional but helps track progress.
+4. **CI must pass** on Linux, macOS and Windows, and review comments must be resolved.
+5. **Squash merge.** The maintainer merges; your commits become one commit with you as the author.
+
+Dependency updates come from Dependabot and follow the same rules.
+
+## Setup
+
 ```bash
 git clone https://github.com/Rudrasamadhiya/expo-launch-video
 cd expo-launch-video
@@ -31,4 +47,4 @@ npx expo start --clear
 ```
 
 ## Releasing
-Bump `version` in `package.json`, add a `CHANGELOG.md` entry, `npm test && npm publish`, tag `v<version>`.
+Bump `version` in `package.json` and `server.json`, add a `CHANGELOG.md` entry and open a PR. After it merges: `npm publish` and create a GitHub release `v<version>`.
