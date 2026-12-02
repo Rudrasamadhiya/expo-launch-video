@@ -29,7 +29,7 @@
   "license": "MIT",
   "description": "Let AI agents make animated launch videos of your Expo app: capture screens from the phone, auto-plan timing, zooms and scroll speed-ups, edit in a live studio by prompting, export MP4.",
   "dependencies": {
-    "@anthropic-ai/sdk": "^0.135.0",
+    "@anthropic-ai/sdk": "^1.14.0",
     "@modelcontextprotocol/sdk": "^1.32.1",
     "expo-mcp-bridge": "^1.0.0",
     "mediabunny": "^1.61.6",
