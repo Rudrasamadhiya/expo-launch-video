@@ -8,13 +8,13 @@
     "source": "github"
   },
   "websiteUrl": "https://rudrasamadhiya.github.io/expo-agent-kit/docs/video/",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "packages": [
     {
       "registryType": "npm",
       "registryBaseUrl": "https://registry.npmjs.org",
       "identifier": "expo-launch-video",
-      "version": "1.0.0",
+      "version": "1.0.1",
       "transport": {
         "type": "stdio"
       },

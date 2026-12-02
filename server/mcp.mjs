@@ -162,6 +162,7 @@ export async function startServer({ root = process.cwd() } = {}) {
     title: 'Edit the timeline',
     description: [
       'Change the timeline with one or more operations, applied in order and saved to project.json (the studio preview updates live). Returns what was done and the new timeline.',
+      'Use it to refine after video_plan (captions, timing, zoom, order, theme); call video_timeline first for scene ids. If an op fails, the call returns that error and ops before it in the same call may already be applied, so check video_timeline before retrying.',
       'ops is a list of:',
       '{op:"update", scene, duration?, speed?, title?, subtitle?, transition?("slide"|"fade"|"zoom"|"rise"|"none"), side?("left"|"right": caption side for this scene in landscape; the phone glides across the frame when it changes), focus?(element label | {x,y,w,h} dp | null), zoom?(1-3), zoomTimes?([inStart,inEnd,outStart,outEnd] recording seconds, for recordings), scroll?(0-1 | false), callouts?, popouts?}',
       '{op:"move", scene, to(number|"first"|"last") | before | after} · {op:"remove", scene} (removes the scene, keeps its capture) · {op:"add", asset, at?} · {op:"drop", asset} (permanently discards a bad capture and every scene using it)',
@@ -213,7 +214,8 @@ export async function startServer({ root = process.cwd() } = {}) {
 
   server.registerTool('video_reply', {
     title: 'Reply in the studio chat',
-    description: 'Show a short message to the user in the studio chat panel, e.g. what you changed or a question about the video. It stays local to the studio. Returns "Sent."',
+    description: 'Show a short message to the user in the studio chat panel, e.g. what you changed after a request from video_wait_for_prompt, or a question about the video. '
+      + 'It appears at once and does not wait for an answer: call video_wait_for_prompt afterwards to receive the reply. It stays local to the studio (nothing is sent anywhere else) and changes no project data. Returns "Sent."',
     inputSchema: { text: z.string().describe('Message to show, one or two sentences.') },
     annotations: act(),
   }, wrap(async ({ text: t }) => { studio.say('agent', t); return text('Sent.'); }));
