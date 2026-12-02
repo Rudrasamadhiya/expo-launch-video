@@ -11,6 +11,7 @@
   <a href="https://www.npmjs.com/package/expo-launch-video"><img alt="npm version" src="https://img.shields.io/npm/v/expo-launch-video?style=flat-square&labelColor=0b0b0b&color=ff2da8"></a>
   <a href="https://github.com/Rudrasamadhiya/expo-launch-video/actions/workflows/ci.yml"><img alt="CI" src="https://img.shields.io/github/actions/workflow/status/Rudrasamadhiya/expo-launch-video/ci.yml?branch=main&style=flat-square&labelColor=0b0b0b&label=CI"></a>
   <a href="https://www.npmjs.com/package/expo-launch-video"><img alt="node" src="https://img.shields.io/node/v/expo-launch-video?style=flat-square&labelColor=0b0b0b&color=cbb3e8"></a>
+  <a href="https://github.com/Rudrasamadhiya/expo-launch-video/actions/workflows/ci.yml"><img alt="macOS | Linux | Windows" src="https://img.shields.io/badge/platform-macOS%20%7C%20Linux%20%7C%20Windows-cbb3e8?style=flat-square&labelColor=0b0b0b"></a>
   <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/npm/l/expo-launch-video?style=flat-square&labelColor=0b0b0b&color=e34234"></a>
 </p>
 
@@ -201,7 +202,7 @@ Projects live in `launch-video/` inside your app (captures, `project.json`, rend
 
 ## Requirements
 
-- Node.js 20 or newer
+- macOS, Linux or Windows, with Node.js 20 or newer (tested on all three in CI)
 - An Expo app with `expo-mcp-bridge` mounted
 - Chrome or Edge for export (WebCodecs H.264 + AAC)
 

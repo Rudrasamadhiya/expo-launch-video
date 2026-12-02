@@ -58,13 +58,23 @@ export async function startServer({ root = process.cwd() } = {}) {
   const server = new McpServer({ name: 'expo-launch-video', version: VERSION });
   registerAppTools(server, hub);
 
+  // MCP tool annotations: tell clients what a tool does to the world.
+  const READ = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false };
+  const act = (o = {}) => ({ readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false, ...o });
+  const WHERE = `Captures are saved in ${dir} (project.json plus assets/).`;
+
   server.registerTool('video_capture', {
-    description: 'Capture app screens for the launch video: screenshot, element positions and the full scroll content. Give routes to capture several screens in one call (in video order), or nothing to capture the current screen.',
+    title: 'Capture app screens',
+    description: 'Capture still screens of the running app for the launch video: a screenshot, every element\'s position (used for zooms and callouts) and, by default, the full scroll content. '
+      + 'Give routes to visit and capture several screens in one call, in the order they should appear; with no routes it captures the screen currently showing. Navigating to a route changes what the phone shows but no app data. '
+      + 'Each call adds new captures; remove a bad one with video_edit {op:"drop"}. For live motion use video_record; for a tap leading to the next screen use video_capture_tap. '
+      + WHERE + ' Returns one line per capture: id, route, title, element count, scroll length and suggested zoom, plus the studio URL.',
     inputSchema: {
-      routes: z.array(z.string()).optional().describe('expo-router paths, e.g. ["/dashboard", "/analytics"]'),
-      name: z.string().optional().describe('name for the current screen when routes is empty'),
-      scroll: z.boolean().optional().describe('capture scroll content (default true)'),
+      routes: z.array(z.string()).optional().describe('expo-router paths to capture in video order, e.g. ["/dashboard", "/analytics"] (default: just the current screen).'),
+      name: z.string().optional().describe('Name for the current screen when routes is empty, e.g. "home"; used in captions and to refer to the scene.'),
+      scroll: z.boolean().optional().describe('Also capture the full scroll content so the video can scroll through it (default true).'),
     },
+    annotations: act(),
   }, wrap(async ({ routes, name, scroll }) => {
     const out = [];
     if (routes && routes.length) {
@@ -78,17 +88,21 @@ export async function startServer({ root = process.cwd() } = {}) {
   }));
 
   server.registerTool('video_record', {
-    description: 'Screen-record the phone for a few seconds (real frames, ~6-12 fps): optionally navigate first, scroll smoothly, or tap an element mid-way. The clip plays in the video as a live recording.',
+    title: 'Screen-record the phone',
+    description: 'Record a short live clip of the app (real frames at about 6-12 fps) that plays in the video as motion: a page opening with its loading and entrance animations, a smooth scroll, or a tap mid-way. '
+      + 'Optionally navigates to route first. The tap runs the app\'s real handler, so do not tap buttons that send, pay or delete. Use video_capture for still screens. '
+      + WHERE + ' Returns the capture line plus frame count, duration and fps, and warns if a modal is left open.',
     inputSchema: {
-      route: z.string().optional().describe('page to open; the opening (loading, entrance animations) is recorded live'),
-      name: z.string().optional(),
-      seconds: z.number().optional().describe('1-15, default 4'),
-      scroll: z.union([z.boolean(), z.number()]).optional().describe('scroll smoothly while recording (true, or distance in dp)'),
-      scrollFrom: z.number().optional().describe('when scrolling starts, as a fraction of the recording (default 0.5 with route: hold while the page loads)'),
-      liveLoad: z.boolean().optional().describe('record the page opening (default true when route is given)'),
-      tap: z.string().optional().describe('visible text of an element to tap mid-recording'),
-      tapAt: z.number().optional().describe('second at which to tap (default: halfway)'),
+      route: z.string().optional().describe('expo-router path to open at the start; its opening is recorded live (default: record the current screen).'),
+      name: z.string().optional().describe('Name for this clip, used in captions and to refer to the scene.'),
+      seconds: z.number().positive().max(15).optional().describe('Recording length in seconds, up to 15 (default 4).'),
+      scroll: z.union([z.boolean(), z.number()]).optional().describe('Scroll smoothly while recording: true for most of the page, or a distance in dp (default no scroll).'),
+      scrollFrom: z.number().min(0).max(1).optional().describe('When the scroll starts, as a fraction of the recording (default 0.5, so the page loads first).'),
+      liveLoad: z.boolean().optional().describe('Record the page opening when route is given (default true).'),
+      tap: z.string().optional().describe('Visible text of an element to tap during the recording.'),
+      tapAt: z.number().min(0).optional().describe('Second at which to tap (default: halfway).'),
     },
+    annotations: act(),
   }, wrap(async (a) => {
     const asset = await recordScreen(hub, project, a);
     const r = asset.recording;
@@ -98,23 +112,35 @@ export async function startServer({ root = process.cwd() } = {}) {
   }));
 
   server.registerTool('video_capture_tap', {
-    description: 'Capture an interaction: the current screen, a tap on an element (animated finger + ripple in the video) and the screen it leads to.',
+    title: 'Capture a tap interaction',
+    description: 'Capture an interaction as two linked screens: the current screen, a real tap on one element, and the screen it leads to. In the video it plays as an animated finger with a ripple, then the transition. '
+      + 'Pick the element with one of ref (from app_snapshot), text or testID. The tap runs the app\'s real handler, so choose navigation buttons, not ones that send, pay or delete. '
+      + WHERE + ' Returns one capture line for the screen before and one for after.',
     inputSchema: {
-      ref: z.string().optional(), text: z.string().optional(), testID: z.string().optional(),
-      name: z.string().optional().describe('name for the screen before the tap'),
+      ref: z.string().optional().describe('Element ref from the latest app_snapshot, e.g. "e4".'),
+      text: z.string().optional().describe('Visible label of the element to tap.'),
+      testID: z.string().optional().describe('testID of the element to tap.'),
+      name: z.string().optional().describe('Name for the screen before the tap.'),
     },
+    annotations: act(),
   }, wrap(async ({ name, ...target }) => {
     const { before, after } = await captureTap(hub, project, target, { name });
     return text(describeAsset(before) + '\n' + describeAsset(after));
   }));
 
   server.registerTool('video_plan', {
-    description: 'Build the video timeline from all captured screens: intro, one scene per screen with automatic timing, zooms, scroll speed-ups and captions, then an outro. Replaces the current timeline.',
+    title: 'Auto-plan the timeline',
+    description: 'Build the whole video timeline automatically from every capture: an intro with the app name and icon, one scene per capture with timing, zooms on key elements, scroll speed-ups and captions, then an outro with the call to action. '
+      + 'Destructive: it replaces the current timeline, including manual edits, so run it once after capturing and refine with video_edit. Needs at least one capture. '
+      + 'Returns the new timeline summary (scenes, durations, captions) and the studio URL.',
     inputSchema: {
-      targetSeconds: z.number().optional().describe('desired total length'),
-      format: z.enum(['landscape', 'portrait', 'square']).optional(),
-      appName: z.string().optional(), tagline: z.string().optional(), cta: z.string().optional(),
+      targetSeconds: z.number().positive().optional().describe('Desired total length in seconds (default: each scene gets a length that fits its content).'),
+      format: z.enum(['landscape', 'portrait', 'square']).optional().describe('"landscape" 1920x1080 (default; site, YouTube), "portrait" 1080x1920 (Reels, Shorts, stores), or "square" 1080x1080.'),
+      appName: z.string().optional().describe('App name for the intro and outro (default: name from app.json).'),
+      tagline: z.string().optional().describe('One-line pitch under the name (default: description from app.json).'),
+      cta: z.string().optional().describe('Call to action on the outro, e.g. "Download on the App Store".'),
     },
+    annotations: act({ destructiveHint: true, idempotentHint: true }),
   }, wrap(async ({ targetSeconds, ...settings }) => {
     if (!project.data.order.length) throw new Error('nothing captured yet; use video_capture first');
     const ops = [];
@@ -125,32 +151,47 @@ export async function startServer({ root = process.cwd() } = {}) {
   }));
 
   server.registerTool('video_timeline', {
-    description: 'Show the current video timeline (compact).',
+    title: 'Show the timeline',
+    description: 'Show the current timeline as compact text: settings (format, app name, theme) and each scene with id, position, source capture, duration, caption, zoom and transition. '
+      + 'Call it before video_edit to get scene ids. Read-only.',
     inputSchema: {},
+    annotations: READ,
   }, wrap(async () => text(summary(project.data))));
 
   server.registerTool('video_edit', {
+    title: 'Edit the timeline',
     description: [
-      'Edit the timeline. ops is a list of:',
+      'Change the timeline with one or more operations, applied in order and saved to project.json (the studio preview updates live). Returns what was done and the new timeline.',
+      'ops is a list of:',
       '{op:"update", scene, duration?, speed?, title?, subtitle?, transition?("slide"|"fade"|"zoom"|"rise"|"none"), side?("left"|"right": caption side for this scene in landscape; the phone glides across the frame when it changes), focus?(element label | {x,y,w,h} dp | null), zoom?(1-3), zoomTimes?([inStart,inEnd,outStart,outEnd] recording seconds, for recordings), scroll?(0-1 | false), callouts?, popouts?}',
-      '{op:"move", scene, to(number|"first"|"last") | before | after} · {op:"remove", scene} · {op:"add", asset, at?} · {op:"drop", asset} (discard a bad capture)',
-      '{op:"settings", format?, appName?, tagline?, cta?, captionSide?("left"|"right"), sound?{sfx: bool, volume: 0-1}, theme?{accent, bg:[c1,c2]}} · {op:"plan", targetSeconds?}',
-      'scene = id ("s3"), 1-based position, or a screen name/route ("dashboard").',
+      '{op:"move", scene, to(number|"first"|"last") | before | after} · {op:"remove", scene} (removes the scene, keeps its capture) · {op:"add", asset, at?} · {op:"drop", asset} (permanently discards a bad capture and every scene using it)',
+      '{op:"settings", format?, appName?, tagline?, cta?, captionSide?("left"|"right"), sound?{sfx: bool, volume: 0-1}, theme?{accent, bg:[c1,c2]}} · {op:"plan", targetSeconds?} (rebuilds the whole timeline, like video_plan)',
+      'scene = id ("s3"), 1-based position, or a screen name/route ("dashboard"). There is no undo: "remove", "drop" and "plan" discard work.',
     ].join('\n'),
-    inputSchema: { ops: z.array(z.object({ op: z.string() }).passthrough()).min(1) },
+    inputSchema: {
+      ops: z.array(z.object({ op: z.enum(['update', 'move', 'remove', 'add', 'drop', 'settings', 'plan']).describe('Operation name; its other fields are listed in the description.') }).passthrough()).min(1)
+        .describe('Operations to apply in order, e.g. [{op:"update", scene:"s2", title:"Track every rupee", zoom:1.6}].'),
+    },
+    annotations: act({ destructiveHint: true }),
   }, wrap(async ({ ops }) => {
     const done = project.applyOps(ops, 'agent');
     return text(done.join('; ') + '\n' + summary(project.data));
   }));
 
   server.registerTool('video_studio', {
-    description: 'Open the studio in the browser: live preview, timeline, per-scene controls and a prompt box where the user can type edits.',
-    inputSchema: { open: z.boolean().optional().describe('open the browser (default true)') },
+    title: 'Open the studio',
+    description: 'Open the local studio web page (served from this computer, nothing is uploaded) in the user\'s browser: live preview, timeline, per-scene controls, a prompt box where the user can ask for edits, and the export button. '
+      + 'Changes no project data. Returns the studio URL. Then use video_wait_for_prompt to collaborate.',
+    inputSchema: { open: z.boolean().optional().describe('Open it in the default browser (default true); false only returns the URL.') },
+    annotations: act({ idempotentHint: true }),
   }, wrap(async ({ open }) => text('Studio: ' + (open === false ? studio.url : studio.open()))));
 
   server.registerTool('video_render', {
-    description: 'Render the video to MP4 (in the studio tab, opening it if needed) and return the file path.',
+    title: 'Render the MP4',
+    description: 'Export the timeline as a 1080p MP4 (with sound effects unless turned off via settings sound.sfx). Rendering happens in the studio browser tab (opened if needed) and can take a few minutes; keep the tab open. '
+      + `Writes the file to ${path.join(dir, 'out')}, replacing an earlier render of the same name. Needs a planned timeline (video_plan). Returns the file path, size and length.`,
     inputSchema: {},
+    annotations: act({ idempotentHint: true }),
   }, wrap(async () => {
     if (!project.data.scenes.length) throw new Error('timeline is empty; run video_plan first');
     const r = await studio.requestRender();
@@ -158,8 +199,11 @@ export async function startServer({ root = process.cwd() } = {}) {
   }));
 
   server.registerTool('video_wait_for_prompt', {
-    description: 'Wait for the user to type an edit request in the studio prompt box (ones the studio could not apply itself). Apply it with video_edit, answer with video_reply, then call this again to keep collaborating.',
-    inputSchema: { timeoutSeconds: z.number().int().optional().describe('default 600') },
+    title: 'Wait for a studio request',
+    description: 'Wait for the user to type an edit request in the studio prompt box that the studio could not apply by itself. Returns their words, which scene they were looking at ("this" means that scene) and the current timeline, or a timeout note. '
+      + 'Apply it with video_edit, answer with video_reply, then call this again to keep collaborating. Read-only.',
+    inputSchema: { timeoutSeconds: z.number().int().positive().optional().describe('How long to wait in seconds (default 600). On timeout, call again to keep waiting.') },
+    annotations: READ,
   }, wrap(async ({ timeoutSeconds }) => {
     const p = await studio.waitForPrompt((timeoutSeconds || 600) * 1000);
     if (!p) return text('No request yet (timed out). Call again to keep waiting.');
@@ -168,8 +212,10 @@ export async function startServer({ root = process.cwd() } = {}) {
   }));
 
   server.registerTool('video_reply', {
-    description: 'Show a short message to the user in the studio chat.',
-    inputSchema: { text: z.string() },
+    title: 'Reply in the studio chat',
+    description: 'Show a short message to the user in the studio chat panel, e.g. what you changed or a question about the video. It stays local to the studio. Returns "Sent."',
+    inputSchema: { text: z.string().describe('Message to show, one or two sentences.') },
+    annotations: act(),
   }, wrap(async ({ text: t }) => { studio.say('agent', t); return text('Sent.'); }));
 
   await server.connect(new StdioServerTransport());

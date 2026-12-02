@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.0.0
+
+- **First stable release.** Tool names, arguments, `project.json` and the CLI are now stable and follow semantic versioning.
+- Every `video_*` tool has a title and annotations (`readOnlyHint`, `destructiveHint`, `idempotentHint`); `video_plan` and `video_edit` are marked destructive because they can replace or discard timeline work.
+- Tool descriptions now say what each tool returns, where files are written, and when to use it instead of a similar tool; every argument is documented with its default and range. `video_edit` validates `op` names up front.
+- Depends on expo-mcp-bridge ^1.0.0, which brings the same improvements to the `app_*` tools.
+
 ## 0.1.3
 
 - **The phone moves between scenes.** New per-scene `side` (`"left"` / `"right"`, landscape): when it changes, the phone glides across the frame with a slight dip and lean, and the new caption sweeps in over it before settling. `video_plan` alternates sides automatically; set or clear it with `video_edit {op:"update", scene, side}`. The timeline summary shows `text left/right`.
