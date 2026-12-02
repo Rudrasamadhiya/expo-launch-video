@@ -3,7 +3,7 @@
 ## 1.0.1
 
 - Clearer tool descriptions: `video_edit` says when to use it versus `video_plan` and what happens when an op fails; `video_reply` explains that it doesn't wait and pairs with `video_wait_for_prompt`.
-- Includes the expo-mcp-bridge 1.0.1 description improvements for the `app_*` tools.
+- Works with expo-mcp-bridge 1.0.0 or newer; 1.0.1 brings clearer `app_*` tool descriptions.
 - No behaviour changes.
 
 ## 1.0.0
